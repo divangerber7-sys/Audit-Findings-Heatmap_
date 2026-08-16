@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>MGSA Audit Findings Heatmap</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+.portfolio-disclaimer{
+  position:sticky;top:0;z-index:9999;width:100%;
+  background:#7A1F1F;color:#ffffff;
+  font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;
+  padding:10px 16px;box-sizing:border-box;text-align:center;
+  border-bottom:3px solid #4a1212;
+}
+.portfolio-disclaimer strong{font-weight:700}
+.portfolio-disclaimer a{color:#ffffff;text-decoration:underline;font-weight:700}
+@media (max-width:640px){.portfolio-disclaimer{font-size:12px;padding:10px 12px}}
+
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1B3A5C;--blue:#2E75B6;--purple:#5C3A7A;--teal:#0D6E6E;
+  --text:#1A1A1A;--text2:#595959;--border:#CCCCCC;
+  --bg:#F8F9FA;--bg2:#F2F2F2;
+  --rf:#F4CCCC;--rt:#A61C00;
+  --of:#FCE4D6;--ot:#C55A11;
+  --af:#FFF3CD;--at:#9C6500;
+  --gf:#D9EAD3;--gt:#1E6B3C;
+  --bf:#D6E4F0;--bt:#1B3A5C;
+  --pf:#EDE4F5;--pt:#5C3A7A;
+}
+body{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--text);background:#fff}
+.pg-hdr{background:var(--navy);display:flex;flex-direction:column}
+.hdr-top{display:flex;justify-content:space-between;align-items:center;padding:14px 24px 0}
+.hdr-org{font-size:11px;font-weight:700;color:rgba(255,255,255,.65);letter-spacing:.1em;text-transform:uppercase}
+.hdr-ref{font-size:11px;color:rgba(255,255,255,.4);letter-spacing:.04em}
+.hdr-main{padding:12px 24px 0}
+.hdr-title{font-size:26px;font-weight:700;color:#fff;letter-spacing:-.3px}
+.hdr-sub{font-size:13px;color:rgba(255,255,255,.65);margin-top:4px}
+.tab-bar{display:flex;padding:0 24px;gap:0;overflow-x:auto;margin-top:12px}
+.tab{padding:12px 20px;font-size:13px;font-weight:700;cursor:pointer;border:none;background:none;color:rgba(255,255,255,.5);border-bottom:3px solid transparent;white-space:nowrap;font-family:Arial,Helvetica,sans-serif;transition:color .15s,border-color .15s}
+.tab:hover{color:rgba(255,255,255,.85)}
+.tab.on{color:#fff;border-bottom-color:rgba(255,255,255,.9)}
+.panel{display:none;padding:24px}
+.panel.on{display:block}
+.mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:20px}
+.mc{background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:14px 16px}
+.ml{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text2);margin-bottom:4px}
+.mv{font-size:24px;font-weight:700}
+.ms{font-size:11px;color:var(--text2);margin-top:3px}
+.st{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--navy);margin-bottom:10px}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:3px;white-space:nowrap}
+.bc{background:var(--rf);color:var(--rt)}.bh{background:var(--of);color:var(--ot)}
+.bm{background:var(--af);color:var(--at)}.bg{background:var(--gf);color:var(--gt)}
+.bp{background:var(--bf);color:var(--bt)}.bpu{background:var(--pf);color:var(--pt)}
+.tw{overflow-x:auto;border:.5px solid var(--border);border-radius:6px}
+.tw.sh{max-height:480px;overflow-y:auto}
+.dt{width:100%;border-collapse:collapse;font-size:12px}
+.dt th{background:var(--navy);color:#fff;padding:9px 10px;font-weight:700;font-size:11px;text-align:left;position:sticky;top:0;z-index:2;white-space:nowrap;letter-spacing:.05em;text-transform:uppercase}
+.dt td{padding:8px 10px;border-bottom:.5px solid var(--border);vertical-align:top}
+.dt tr:last-child td{border-bottom:none}
+.dt tr:hover td{background:var(--bg2)}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.cb{background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:14px;margin-bottom:16px}
+.cw{position:relative;width:100%}
+.fbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.fbar select,.fbar input{font-size:13px;padding:7px 10px;border-radius:4px;border:.5px solid var(--border);background:#fff;color:var(--text);font-family:Arial,Helvetica,sans-serif}
+.fbar input{min-width:180px}
+.ttp{position:fixed;background:var(--navy);color:#fff;font-size:12px;padding:8px 12px;border-radius:4px;pointer-events:none;opacity:0;z-index:9999;max-width:280px;line-height:1.6;font-family:Arial,Helvetica,sans-serif;transition:opacity .1s}
+/* HEATMAP CELLS */
+.hm-wrap{overflow-x:auto;border:.5px solid var(--border);border-radius:6px}
+.hm-table{border-collapse:collapse;min-width:600px;width:100%}
+.hm-table th{background:var(--navy);color:#fff;padding:8px 6px;font-size:10px;font-weight:700;text-align:center;letter-spacing:.05em;text-transform:uppercase;border:.5px solid rgba(255,255,255,.15)}
+.hm-table th.row-hdr{text-align:left;padding-left:10px;min-width:90px}
+.hm-table td.row-lbl{background:var(--bg);font-weight:700;font-size:11px;padding:7px 10px;border:.5px solid var(--border);color:var(--text2);white-space:nowrap}
+.hm-c{padding:8px 4px;text-align:center;font-size:11px;font-weight:700;border:.5px solid var(--border);cursor:default;min-width:80px}
+.hm-critical{background:#fcebeb;color:#791F1F}
+.hm-high{background:#FCE4D6;color:#712B13}
+.hm-moderate{background:#FFF3CD;color:#9C6500}
+.hm-closed{background:#D9EAD3;color:#1E6B3C}
+.hm-na{background:#F2F2F2;color:#595959}
+/* AGE BAR */
+.age-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.age-lbl{font-size:12px;color:var(--text);width:220px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.age-bg{flex:1;height:14px;background:var(--bg2);border-radius:3px;overflow:hidden}
+.age-fill{height:100%;border-radius:3px}
+.age-val{font-size:12px;font-weight:700;min-width:60px;text-align:right}
+/* TIMELINE */
+.tl-item{display:flex;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:.5px solid var(--border)}
+.tl-item:last-child{border-bottom:none;margin-bottom:0}
+.tl-col{display:flex;flex-direction:column;align-items:center}
+.tl-dot{width:12px;height:12px;border-radius:50%;border:2px solid;flex-shrink:0}
+.tl-vl{width:2px;flex:1;background:var(--border);margin:2px 5px 0 5px}
+.tl-body{flex:1}
+.tl-date{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.tl-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.tl-desc{font-size:12px;color:var(--text2)}
+/* ESCALATION CARD */
+.esc-card{background:#fff;border:.5px solid var(--border);border-left:4px solid;border-radius:6px;padding:14px 16px;margin-bottom:10px}
+.esc-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.esc-title{font-size:13px;font-weight:700}
+/* PROGRESS */
+.pb{height:10px;background:var(--bg2);border-radius:5px;overflow:hidden;margin-top:4px}
+.pb-fill{height:100%;border-radius:5px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+</style>
+</head>
+<body>
+<div class="portfolio-disclaimer">
+  ⚠ <strong>Fictional company &amp; data — independent portfolio exercise by Divan Gerber.</strong>
+  All organizations, figures, and scenarios on this site are simulated for demonstration purposes.
+  Not a role held or real employer information. Named roles (e.g. CISO, CDO, CTO) and any remuneration or performance-linked consequences shown are fictional. Real third-party company/product names shown (e.g. SAP, Microsoft Azure, Darktrace, Ingenico, SuccessFactors) are referenced illustratively within this fictional scenario.
+  <a href="#about-this-portfolio">Read more</a>
+</div>
+<div class="ttp" id="tip"></div>
+
+<div class="pg-hdr">
+  <div class="hdr-top">
+    <div class="hdr-org">MedRetail Group South Africa</div>
+    <div class="hdr-ref">GRC-AUDIT-2025-023 &nbsp;|&nbsp; Q2 FY2025 &nbsp;|&nbsp; GRC Office &amp; Internal Audit</div>
+  </div>
+  <div class="hdr-main">
+    <div class="hdr-title">Audit Findings Heatmap</div>
+    <div class="hdr-sub">Board Technology &amp; Risk Committee &nbsp;&bull;&nbsp; 24 active findings &nbsp;&bull;&nbsp; Closure rate: 61% (target 80%) &nbsp;&bull;&nbsp; 3 overdue &nbsp;&bull;&nbsp; Q2 FY2025</div>
+  </div>
+  <div class="tab-bar">
+    <button class="tab on" onclick="sw('overview')">Overview</button>
+    <button class="tab" onclick="sw('heatmap')">Findings heatmap</button>
+    <button class="tab" onclick="sw('register')">Findings register</button>
+    <button class="tab" onclick="sw('age')">Age analysis</button>
+    <button class="tab" onclick="sw('escalation')">Escalation &amp; accountability</button>
+    <button class="tab" onclick="sw('trend')">Closure trend</button>
+    <button class="tab" onclick="sw('remediation')">Remediation plan</button>
+  </div>
+</div>
+
+<!-- ══ OVERVIEW ══════════════════════════════════════════════════════════ -->
+<div class="panel on" id="p-overview">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Total findings (active)</div><div class="mv">24</div><div class="ms">FY2025 portfolio</div></div>
+    <div class="mc"><div class="ml">Critical</div><div class="mv" style="color:var(--rt)">8</div><div class="ms">Immediate action required</div></div>
+    <div class="mc"><div class="ml">High</div><div class="mv" style="color:var(--ot)">9</div><div class="ms">30-day remediation</div></div>
+    <div class="mc"><div class="ml">Moderate</div><div class="mv" style="color:var(--at)">7</div><div class="ms">90-day remediation</div></div>
+    <div class="mc"><div class="ml">Closure rate Q2</div><div class="mv" style="color:var(--rt)">61%</div><div class="ms">Target: 80% — declining</div></div>
+    <div class="mc"><div class="ml">Overdue findings</div><div class="mv" style="color:var(--rt)">3</div><div class="ms">Past due date — escalated</div></div>
+    <div class="mc"><div class="ml">Avg days open</div><div class="mv" style="color:var(--at)">84</div><div class="ms">Target: ≤45 days</div></div>
+    <div class="mc"><div class="ml">New findings Q2</div><div class="mv" style="color:var(--ot)">4</div><div class="ms">Outpacing closures</div></div>
+  </div>
+
+  <!-- Closure rate bar -->
+  <div class="cb">
+    <div class="st">Findings closure rate Q2 FY2025 — 61% vs 80% target</div>
+    <div style="display:flex;height:28px;border-radius:4px;overflow:hidden;margin-bottom:8px">
+      <div style="width:61%;background:#2E75B6;display:flex;align-items:center;padding-left:12px;font-size:12px;font-weight:700;color:#fff">Closed — 15 findings (61%)</div>
+      <div style="width:19%;background:#F4CCCC;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#A61C00">Open — 9 (24%)</div>
+      <div style="width:8%;background:#FCE4D6;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#C55A11">3 OD</div>
+      <div style="width:12%;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text2)">gap</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2)">
+      <span>Current: 61%</span><span style="color:var(--rt)">Declining — was 65% Q1 FY2025</span><span style="color:var(--at)">Target Q4 FY2025: 80%</span></div>
+  </div>
+
+  <div class="cg">
+    <div class="cb">
+      <div class="st">Findings by severity</div>
+      <div class="cw" style="height:220px"><canvas id="sevChart" aria-label="Donut chart of findings by severity"></canvas></div>
+    </div>
+    <div class="cb">
+      <div class="st">Findings by domain</div>
+      <div class="cw" style="height:220px"><canvas id="domChart" aria-label="Horizontal bar chart of findings by domain"></canvas></div>
+    </div>
+  </div>
+  <div class="cg">
+    <div class="cb">
+      <div class="st">Closure rate trend — Q1 FY2024 to Q2 FY2025</div>
+      <div class="cw" style="height:200px"><canvas id="closureTrendChart" aria-label="Line chart of audit closure rate over time"></canvas></div>
+    </div>
+    <div class="cb">
+      <div class="st">Findings opened vs closed per quarter</div>
+      <div class="cw" style="height:200px"><canvas id="openCloseChart" aria-label="Grouped bar chart of findings opened vs closed per quarter"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HEATMAP ════════════════════════════════════════════════════════════ -->
+<div class="panel" id="p-heatmap">
+  <div style="display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap;font-size:12px">
+    <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;background:#fcebeb;border:1px solid #ccc;border-radius:2px"></div>Critical — overdue or patient safety</div>
+    <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;background:#FCE4D6;border:1px solid #ccc;border-radius:2px"></div>High — 30-day remediation</div>
+    <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;background:#FFF3CD;border:1px solid #ccc;border-radius:2px"></div>Moderate — 90-day remediation</div>
+    <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;background:#D9EAD3;border:1px solid #ccc;border-radius:2px"></div>Closed — remediated</div>
+    <div style="display:flex;align-items:center;gap:6px"><div style="width:14px;height:14px;background:#F2F2F2;border:1px solid #ccc;border-radius:2px"></div>N/A</div>
+    <div style="margin-left:auto;font-size:12px;color:var(--text2)">Hover cells for detail</div>
+  </div>
+  <div class="hm-wrap" id="hmContainer"></div>
+  <p style="font-size:12px;color:var(--text2);margin-top:10px">Each column is a control domain. Each row is a finding category. Cell shows finding reference and status. OD = overdue past remediation deadline.</p>
+</div>
+
+<!-- ══ FINDINGS REGISTER ══════════════════════════════════════════════════ -->
+<div class="panel" id="p-register">
+  <div class="fbar">
+    <input type="text" id="rsrch" placeholder="Search findings..." oninput="filterReg()">
+    <select id="rfSev" onchange="filterReg()">
+      <option value="">All severities</option>
+      <option>Critical</option><option>High</option><option>Moderate</option>
+    </select>
+    <select id="rfDom" onchange="filterReg()">
+      <option value="">All domains</option>
+      <option>Access Control</option><option>AI Governance</option><option>Change Management</option>
+      <option>Cloud &amp; Infrastructure</option><option>Data &amp; POPIA</option>
+      <option>ERP &amp; Finance</option><option>Incident Management</option>
+      <option>Network Security</option><option>Programme Governance</option>
+    </select>
+    <select id="rfStatus" onchange="filterReg()">
+      <option value="">All statuses</option>
+      <option>Open</option><option>In progress</option><option>Overdue</option><option>Closed</option>
+    </select>
+  </div>
+  <div class="tw sh">
+    <table class="dt" id="regTable">
+      <thead>
+        <tr>
+          <th style="width:70px">Ref</th>
+          <th style="min-width:200px">Finding</th>
+          <th style="width:120px">Domain</th>
+          <th style="width:80px">Severity</th>
+          <th style="width:80px">Status</th>
+          <th style="width:90px">Raised</th>
+          <th style="width:90px">Due date</th>
+          <th style="width:80px">Days open</th>
+          <th style="width:80px">Owner</th>
+          <th>Remediation action</th>
+        </tr>
+      </thead>
+      <tbody id="regBody"></tbody>
+    </table>
+  </div>
+  <div style="font-size:12px;color:var(--text2);margin-top:8px" id="regCount"></div>
+</div>
+
+<!-- ══ AGE ANALYSIS ═══════════════════════════════════════════════════════ -->
+<div class="panel" id="p-age">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Oldest finding</div><div class="mv" style="color:var(--rt)">168<span style="font-size:14px;font-weight:400">d</span></div><div class="ms">A-11 — ERP admin accounts</div></div>
+    <div class="mc"><div class="ml">Findings &gt;90 days</div><div class="mv" style="color:var(--rt)">3</div><div class="ms">All overdue — escalated</div></div>
+    <div class="mc"><div class="ml">Findings 45–90 days</div><div class="mv" style="color:var(--ot)">5</div><div class="ms">Approaching threshold</div></div>
+    <div class="mc"><div class="ml">Findings &lt;45 days</div><div class="mv" style="color:var(--gt)">16</div><div class="ms">Within target age</div></div>
+    <div class="mc"><div class="ml">SLA target</div><div class="mv">≤45d</div><div class="ms">Critical: 7d · High: 30d · Mod: 90d</div></div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="st">Days open — all active findings</div>
+      <div id="ageBarContainer"></div>
+    </div>
+    <div>
+      <div class="cb">
+        <div class="st">Age distribution</div>
+        <div class="cw" style="height:200px"><canvas id="ageDistChart" aria-label="Bar chart of finding age distribution by band"></canvas></div>
+      </div>
+      <div class="cb" style="margin-top:0">
+        <div class="st">Days open by domain (average)</div>
+        <div class="cw" style="height:200px"><canvas id="ageDomChart" aria-label="Horizontal bar chart of average days open by domain"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ESCALATION & ACCOUNTABILITY ═══════════════════════════════════════ -->
+<div class="panel" id="p-escalation">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Findings personally escalated</div><div class="mv" style="color:var(--rt)">3</div><div class="ms">ExCo owner assigned</div></div>
+    <div class="mc"><div class="ml">Escalation protocol live</div><div class="mv" style="color:var(--at)">10 Jun</div><div class="ms">Target publish date</div></div>
+    <div class="mc"><div class="ml">ExCo performance review</div><div class="mv" style="color:var(--at)">Q3 2025</div><div class="ms">Closure rate included</div></div>
+    <div class="mc"><div class="ml">Remueration Committee link</div><div class="mv" style="color:var(--at)">FY2026</div><div class="ms">Performance pay tie-in</div></div>
+  </div>
+
+  <div class="st">Overdue findings — ExCo personal accountability</div>
+  <div id="escCards" style="margin-bottom:20px"></div>
+
+  <div class="st">Escalation protocol — mandatory trigger definitions</div>
+  <div class="tw" style="margin-bottom:20px">
+    <table class="dt">
+      <thead>
+        <tr>
+          <th style="width:100px">Trigger</th>
+          <th style="width:120px">Condition</th>
+          <th style="width:100px">Action required</th>
+          <th style="width:80px">Timeframe</th>
+          <th>Responsible party</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="font-weight:700;color:var(--rt)">T1 — Overdue critical</td>
+          <td>Critical finding past remediation deadline</td>
+          <td>Automatic GRC notification</td>
+          <td>Within 24 hours</td>
+          <td>GRC notifies CTO and relevant ExCo member within 24 hours. ExCo member personally accountable for recovery plan within 5 business days.</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700;color:var(--ot)">T2 — Overdue high</td>
+          <td>High finding past remediation deadline by &gt;7 days</td>
+          <td>GRC escalation to CTO</td>
+          <td>Within 48 hours</td>
+          <td>GRC escalates to CTO. Domain owner submits revised remediation plan within 5 business days. CTO reviews at weekly programme review.</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700;color:var(--at)">T3 — Closure rate drop</td>
+          <td>Quarterly closure rate falls below 65%</td>
+          <td>Board reporting</td>
+          <td>Next Board cycle</td>
+          <td>GRC includes finding in Board Technology &amp; Risk Committee paper. Board formally notified of performance against 80% target.</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700;color:var(--at)">T4 — New critical finding</td>
+          <td>Any new Critical severity finding raised</td>
+          <td>Immediate CTO notification</td>
+          <td>Within 4 hours</td>
+          <td>GRC notifies CTO within 4 hours of finding being raised. ExCo owner assigned within 24 hours. Remediation plan within 7 days.</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700;color:var(--bt)">T5 — Pattern detection</td>
+          <td>Same domain with 3+ open findings simultaneously</td>
+          <td>Domain review</td>
+          <td>Within 10 days</td>
+          <td>GRC triggers domain-level governance review. Domain owner presents root cause and structural remediation plan to CTO within 10 business days.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="st">Closure rate — ExCo performance assessment linkage (Q3 FY2025)</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--rt);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--rt);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">CISO — 4 overdue or critical findings</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:6px">A-04 (SAST overdue), A-07 (MDR overdue), A-11 (ERP accounts overdue). Q3 performance review will formally assess closure rate against target.</div>
+      <span class="badge bc">3 overdue — escalated</span>
+    </div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--ot);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--ot);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">CDO — 5 critical AI and POPIA findings</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:6px">A-03 (AI governance), A-05 (POPIA retention), A-06 (IO appointment), A-14 (model monitoring). Q3 review includes AI governance maturity metric.</div>
+      <span class="badge bh">In progress — July gates</span>
+    </div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--at);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--at);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">CTO — ERP and programme findings</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:6px">A-09 (Azure SLA), A-10 (ERP programme director), A-13 (PMO). ERP programme director in place 10 July. PMO operational 1 August.</div>
+      <span class="badge bm">Scheduled — July gates</span>
+    </div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-left:3px solid var(--gt);border-radius:6px;padding:12px">
+      <div style="font-size:12px;font-weight:700;color:var(--gt);margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em">VP Infrastructure — DR and operations</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:6px">A-02 (DC-3 DR test), A-16 (CMDB). Both findings progressing to schedule. DR test post-outage resolution. CMDB coverage extension Q3.</div>
+      <span class="badge bg">On schedule</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CLOSURE TREND ══════════════════════════════════════════════════════ -->
+<div class="panel" id="p-trend">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Q2 FY2025 closure rate</div><div class="mv" style="color:var(--rt)">61%</div><div class="ms">Was 65% in Q1</div></div>
+    <div class="mc"><div class="ml">Net findings Q2</div><div class="mv" style="color:var(--rt)">+9</div><div class="ms">4 new, 15 closed in qtr</div></div>
+    <div class="mc"><div class="ml">Closures needed Q3</div><div class="mv" style="color:var(--at)">18</div><div class="ms">To reach 72% by Q3</div></div>
+    <div class="mc"><div class="ml">Closures needed Q4</div><div class="mv" style="color:var(--at)">22</div><div class="ms">To reach 80% by Q4</div></div>
+  </div>
+
+  <div class="cb">
+    <div class="st">Closure rate trend — Q1 FY2024 to Q4 FY2025 (projected)</div>
+    <div class="cw" style="height:260px"><canvas id="trendBigChart" aria-label="Line chart of closure rate with actual and projected values"></canvas></div>
+  </div>
+
+  <div class="cg">
+    <div class="cb">
+      <div class="st">Cumulative findings opened vs closed — FY2025</div>
+      <div class="cw" style="height:220px"><canvas id="cumChart" aria-label="Line chart of cumulative findings opened and closed"></canvas></div>
+    </div>
+    <div class="cb">
+      <div class="st">Findings closed per quarter by severity</div>
+      <div class="cw" style="height:220px"><canvas id="closedSevChart" aria-label="Stacked bar chart of findings closed per quarter by severity"></canvas></div>
+    </div>
+  </div>
+
+  <div class="st" style="margin-top:4px">Revised FY2025 closure rate commitment — Board acceptance</div>
+  <div class="tw">
+    <table class="dt">
+      <thead>
+        <tr>
+          <th style="width:120px">Period</th>
+          <th style="width:100px">Rate</th>
+          <th style="width:100px">Change</th>
+          <th style="width:120px">Closures required</th>
+          <th>Condition for achievement</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="font-weight:700">Q2 FY2025 (actual)</td>
+          <td style="font-weight:700;color:var(--rt)">61%</td>
+          <td style="color:var(--rt);font-weight:700">−4% (worst decline)</td>
+          <td>15 closed of 24</td>
+          <td>4 new Q2 findings outpaced closures; 3 overdue findings unchanged; net negative rate movement</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700">Q3 FY2025</td>
+          <td style="font-weight:700;color:var(--at)">72%</td>
+          <td style="color:var(--gt);font-weight:700">+11% target</td>
+          <td>18 additional closures</td>
+          <td>Escalation protocol operational; ExCo personal accountability active; 5 priority findings (A-04, A-07, A-09, A-11, A-12) closed by end Q3</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700">Q4 FY2025</td>
+          <td style="font-weight:700;color:var(--gt)">80%</td>
+          <td style="color:var(--gt);font-weight:700">+8% target</td>
+          <td>22 additional closures</td>
+          <td>All overdue findings closed; July Board decisions unlock remaining critical remediations; audit closure rate in Q3 ExCo performance review</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ REMEDIATION PLAN ═══════════════════════════════════════════════════ -->
+<div class="panel" id="p-remediation">
+  <div class="mrow">
+    <div class="mc"><div class="ml">Priority closes — Q3</div><div class="mv">5</div><div class="ms">A-04, A-07, A-09, A-11, A-12</div></div>
+    <div class="mc"><div class="ml">Board-gated closes</div><div class="mv" style="color:var(--at)">4</div><div class="ms">Require 14 July decision</div></div>
+    <div class="mc"><div class="ml">CDO-authority closes</div><div class="mv" style="color:var(--gt)">6</div><div class="ms">No Board decision needed</div></div>
+    <div class="mc"><div class="ml">Zero-cost closes</div><div class="mv" style="color:var(--gt)">4</div><div class="ms">Config / process only</div></div>
+  </div>
+
+  <div class="tw sh" id="remTable">
+    <table class="dt">
+      <thead>
+        <tr>
+          <th style="width:70px">Ref</th>
+          <th style="min-width:190px">Finding</th>
+          <th style="width:80px">Severity</th>
+          <th style="width:90px">Target close</th>
+          <th style="width:100px">Gate / cost</th>
+          <th style="width:80px">Owner</th>
+          <th style="width:80px">Status</th>
+          <th>Specific remediation action</th>
+        </tr>
+      </thead>
+      <tbody id="remBody"></tbody>
+    </table>
+  </div>
+
+  <div style="margin-top:20px">
+    <div class="st">Remediation timeline — priority findings May to December 2025</div>
+    <div style="background:var(--bg);border:.5px solid var(--border);border-radius:6px;padding:16px;overflow-x:auto" id="remGantt"></div>
+  </div>
+</div>
+
+<script>
+/* ─── NAV ─────────────────────────────────────────────────────────────── */
+function sw(id) {
+  document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('on'); });
+  document.querySelectorAll('.panel').forEach(function(p){ p.classList.remove('on'); });
+  document.getElementById('p-' + id).classList.add('on');
+  var ids = ['overview','heatmap','register','age','escalation','trend','remediation'];
+  document.querySelectorAll('.tab')[ids.indexOf(id)].classList.add('on');
+}
+
+var TIP = document.getElementById('tip');
+function showTip(e, msg) {
+  TIP.innerHTML = msg;
+  TIP.style.opacity = 1;
+  TIP.style.left = (e.clientX + 14) + 'px';
+  TIP.style.top = (e.clientY - 8) + 'px';
+}
+function hideTip() { TIP.style.opacity = 0; }
+
+/* ─── DATA ────────────────────────────────────────────────────────────── */
+var FINDINGS = [
+  { ref:'A-01', name:'ERP change management — emergency changes bypassed CAB',        dom:'Change Management',     sev:'High',     status:'Closed',      raised:'Oct 2024', due:'Dec 2024', days:0,   owner:'CTO',   action:'CAB process reinstated; emergency change template approved Nov 2024. Closed.' },
+  { ref:'A-02', name:'DC-3 WMS disaster recovery test overdue — last tested Nov 2023', dom:'Cloud & Infrastructure', sev:'High',     status:'Scheduled',   raised:'Feb 2025', due:'30 Jun 2025', days:118, owner:'VP Infra', action:'DR test scheduled post-incident resolution (22 May outage). Test confirmed June 2025.' },
+  { ref:'A-03', name:'AI model deployment without governance approval',                dom:'AI Governance',         sev:'Critical', status:'In progress',  raised:'May 2025', due:'31 Jul 2025', days:22,  owner:'CDO',   action:'Ethics Panel constitution August 2025. Governance pathways initiated for all 5 ungoverned models.' },
+  { ref:'A-04', name:'SAST pipeline not covering critical code paths',                 dom:'Network Security',      sev:'Critical', status:'Overdue',      raised:'Jan 2025', due:'Mar 2025',    days:152, owner:'VP Eng', action:'R8M DevSecOps injection July Board. Wave 3 engineers redirected. SAST 85% by Sep 2025.' },
+  { ref:'A-05', name:'Loyalty platform data retention exceeds POPIA 3-year maximum',   dom:'Data & POPIA',          sev:'Critical', status:'In progress',  raised:'Mar 2025', due:'31 Jul 2025', days:83,  owner:'CDO',   action:'R7M retention tooling vendor selected May. Automated purge and enforcement by 31 July 2025.' },
+  { ref:'A-06', name:'POPIA Information Officer not appointed — outstanding since 2021',dom:'Data & POPIA',          sev:'Critical', status:'In progress',  raised:'May 2025', due:'6 Jun 2025',  days:22,  owner:'CEO',   action:'Circular board resolution 6 June 2025. Company Secretary registers within 5 working days.' },
+  { ref:'A-07', name:'No MDR managed detection and response service deployed',         dom:'Network Security',      sev:'Critical', status:'Overdue',      raised:'Feb 2025', due:'Apr 2025',    days:118, owner:'CISO',  action:'R18M cyber investment approved at July Board unlocks MDR service deployment Q4 2025.' },
+  { ref:'A-08', name:'POS firmware end-of-support — 110 stores unpatched',            dom:'Network Security',      sev:'Critical', status:'In progress',  raised:'Apr 2025', due:'30 May 2025', days:53,  owner:'CISO',  action:'Network segmentation 30 May. Darktrace extension. Ingenico supply 30 June. 50 stores replaced Aug.' },
+  { ref:'A-09', name:'Azure MSA contains no SLA penalty clause',                       dom:'Cloud & Infrastructure', sev:'High',     status:'In progress',  raised:'Jan 2025', due:'31 Aug 2025', days:152, owner:'Legal', action:'MSA renewal negotiation. Credit mechanism for Africa South outages. Microsoft resistance expected.' },
+  { ref:'A-10', name:'ERP programme director vacancy during critical recovery period',  dom:'Programme Governance',  sev:'High',     status:'In progress',  raised:'May 2025', due:'10 Jul 2025', days:22,  owner:'CTO',   action:'Internal candidate from cloud programme. In post before Board meeting 14 July 2025.' },
+  { ref:'A-11', name:'23 orphaned admin accounts in SAP ERP — overdue 2 quarters',    dom:'Access Control',        sev:'Critical', status:'Overdue',      raised:'Nov 2024', due:'Jan 2025',    days:168, owner:'CISO',  action:'Single afternoon IAM task. Audit finding overdue for 2 quarters. Due 6 June 2025 — no further delay.' },
+  { ref:'A-12', name:'No rate limiting on Azure APIM clinical endpoints',              dom:'Network Security',      sev:'High',     status:'In progress',  raised:'Mar 2025', due:'30 Jun 2025', days:83,  owner:'VP Eng', action:'Rate limit thresholds agreed. Staging test 20 June. Production deployment 30 June. Closes A-12.' },
+  { ref:'A-13', name:'Portfolio Management Office not established',                    dom:'Programme Governance',  sev:'High',     status:'In progress',  raised:'Apr 2025', due:'1 Aug 2025',  days:53,  owner:'CTO',   action:'Terms of reference to ExCo 10 June. PMO operational 1 August 2025 with full cross-programme remit.' },
+  { ref:'A-14', name:'AI model performance monitoring platform not deployed',           dom:'AI Governance',         sev:'High',     status:'Scheduled',    raised:'May 2025', due:'31 Oct 2025', days:22,  owner:'CDO',   action:'RFP August 2025. Vendor selection September. Deployment October 2025. Ethics Panel requirements input.' },
+  { ref:'A-15', name:'Benefits realisation tracking on non-standardised framework',    dom:'Programme Governance',  sev:'Moderate', status:'In progress',   raised:'Apr 2025', due:'31 Jul 2025', days:53,  owner:'CFO',   action:'Standardised framework design in progress. Published July 2025. R310M FY target tracking from Q3.' },
+  { ref:'A-16', name:'CMDB not maintained for 4 legacy systems including DC-3 WMS',   dom:'Cloud & Infrastructure', sev:'Moderate', status:'In progress',   raised:'Mar 2025', due:'30 Sep 2025', days:83,  owner:'VP Infra', action:'DC-3 WMS CMDB baseline post-RCA. Remaining 3 legacy systems documented by Sep 2025.' },
+  { ref:'A-17', name:'Access certification overdue — last completed Q3 FY2024',        dom:'Access Control',        sev:'High',     status:'Scheduled',    raised:'Apr 2025', due:'31 Jul 2025', days:53,  owner:'CISO',  action:'Full user access certification Q3 2025. Role conflict remediation for ERP following A-11 closure.' },
+  { ref:'A-18', name:'Cybersecurity incident response plan not tested since Q3 FY2023',dom:'Incident Management',   sev:'High',     status:'Scheduled',    raised:'Mar 2025', due:'30 Sep 2025', days:83,  owner:'CISO',  action:'Combined ransomware and AI model incident tabletop exercise September 2025. Playbook refresh.' },
+  { ref:'A-19', name:'Cross-border data transfer controls unassessed for cloud APIs',  dom:'Data & POPIA',          sev:'High',     status:'Scheduled',    raised:'Apr 2025', due:'30 Sep 2025', days:53,  owner:'CDO',   action:'POPIA section 72 assessment of offshore inference APIs by September 2025. Vendor remediation if needed.' },
+  { ref:'A-20', name:'GenAI acceptable use policy for staff not published',             dom:'AI Governance',         sev:'Moderate', status:'In progress',   raised:'May 2025', due:'31 Aug 2025', days:22,  owner:'CDO',   action:'GenAI staff use policy included in AI governance policy ratification July 2025. Training August.' },
+  { ref:'A-21', name:'Third-party AI vendor bias methodology not disclosed at procurement', dom:'AI Governance',    sev:'Moderate', status:'In progress',   raised:'May 2025', due:'30 Sep 2025', days:22,  owner:'CDO',   action:'Vendor AI procurement standard to be published Q3 2025. HR screening vendor CPA claim being documented.' },
+  { ref:'A-22', name:'Payroll integration at risk — SuccessFactors ERP instability',   dom:'ERP & Finance',         sev:'Moderate', status:'In progress',   raised:'May 2025', due:'30 Jun 2025', days:22,  owner:'CHRO',  action:'Root cause diagnosis within 14 days: ERP instability vs integration design fault. Fix or stabilisation.' },
+  { ref:'A-23', name:'MFA not enforced on clinical system endpoints',                  dom:'Access Control',        sev:'Moderate', status:'Scheduled',    raised:'Apr 2025', due:'30 Sep 2025', days:53,  owner:'CISO',  action:'Clinical workflow impact assessment Q2. MFA deployment plan for clinical endpoints Q3 2025.' },
+  { ref:'A-24', name:'23 stores below 10Mbps WAN connectivity threshold',              dom:'Cloud & Infrastructure', sev:'Moderate', status:'In progress',   raised:'May 2025', due:'30 Jun 2025', days:22,  owner:'VP Infra', action:'ISP SLA breach notifications issued. Stores named and tracked. Replacement tool procurement Q4.' },
+];
+
+/* ─── OVERVIEW CHARTS ─────────────────────────────────────────────────── */
+new Chart(document.getElementById('sevChart'), {
+  type: 'doughnut',
+  data: { labels: ['Critical (8)','High (9)','Moderate (7)'], datasets: [{ data: [8,9,7], backgroundColor: ['#E24B4A','#EF9F27','#FFF3CD'], borderWidth: 1, borderColor: '#fff' }] },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+new Chart(document.getElementById('domChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Network Security','AI Governance','Access Control','Data & POPIA','Cloud & Infra','Prog. Gov.','ERP & Finance','Change Mgmt','Incident Mgmt'],
+    datasets: [{ data: [4,4,3,3,3,3,1,1,1], backgroundColor: '#1B3A5C', borderWidth: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 } } }, y: { grid: { display: false }, ticks: { color: '#595959', font: { size: 10 } } } } }
+});
+new Chart(document.getElementById('closureTrendChart'), {
+  type: 'line',
+  data: {
+    labels: ['Q1 FY24','Q2 FY24','Q3 FY24','Q4 FY24','Q1 FY25','Q2 FY25'],
+    datasets: [
+      { label: 'Closure rate', data: [72,75,78,74,65,61], borderColor: '#E24B4A', backgroundColor: 'rgba(228,75,74,.08)', borderWidth: 2.5, pointRadius: 4, fill: true, tension: .3 },
+      { label: 'Target', data: [80,80,80,80,80,80], borderColor: '#1E6B3C', borderWidth: 1.5, borderDash: [5,4], pointRadius: 0 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 50, max: 100, grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 }, callback: function(v){ return v+'%'; } } }, x: { grid: { display: false }, ticks: { color: '#595959', font: { size: 11 } } } } }
+});
+new Chart(document.getElementById('openCloseChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Q1 FY24','Q2 FY24','Q3 FY24','Q4 FY24','Q1 FY25','Q2 FY25'],
+    datasets: [
+      { label: 'Opened', data: [5,4,3,6,5,4], backgroundColor: '#E24B4A', borderWidth: 0 },
+      { label: 'Closed', data: [7,6,8,5,6,5], backgroundColor: '#97C459', borderWidth: 0 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: '#595959', font: { size: 11 } } }, y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 }, stepSize: 2 } } } }
+});
+
+/* ─── HEATMAP ─────────────────────────────────────────────────────────── */
+var HM_DOMAINS = ['Access Control','AI Governance','Change Mgmt','Cloud & Infra','Data & POPIA','ERP & Finance','Incident Mgmt','Network Security','Prog. Governance'];
+var HM_ROWS = [
+  { label: 'Critical — overdue',     cells: ['A-11 OVERDUE','A-03','','','A-05 / A-06','','','A-04 OVERDUE / A-07 OVERDUE',''] },
+  { label: 'Critical — active',      cells: ['','','','','','','','A-08',''] },
+  { label: 'High — overdue 30d SLA', cells: ['A-17','A-14','','A-02 / A-09','A-19','','A-18','A-12','A-10 / A-13'] },
+  { label: 'High — in progress',     cells: ['','','','','','','','',''] },
+  { label: 'Moderate — active',      cells: ['A-23','A-20 / A-21','','A-16 / A-24','','A-22','','','A-15'] },
+  { label: 'Closed Q2 FY2025',       cells: ['','','A-01','','','','','',''] },
+];
+var HM_CELL_CLASS = [
+  'hm-critical','hm-critical','hm-high','hm-high','hm-moderate','hm-closed'
+];
+var hmHtml = '<table class="hm-table"><thead><tr><th class="row-hdr">Category</th>';
+for (var di = 0; di < HM_DOMAINS.length; di++) {
+  hmHtml += '<th>' + HM_DOMAINS[di] + '</th>';
+}
+hmHtml += '</tr></thead><tbody>';
+for (var ri = 0; ri < HM_ROWS.length; ri++) {
+  var row = HM_ROWS[ri];
+  var cls = HM_CELL_CLASS[ri];
+  hmHtml += '<tr><td class="row-lbl">' + row.label + '</td>';
+  for (var ci = 0; ci < row.cells.length; ci++) {
+    var cell = row.cells[ci];
+    if (cell) {
+      var refs = cell.split(' / ');
+      var tipText = refs.map(function(r) {
+        var f = FINDINGS.find(function(x){ return r.indexOf(x.ref) !== -1; });
+        return f ? '<strong>' + f.ref + '</strong> — ' + f.name : r;
+      }).join('<br>');
+      hmHtml += '<td class="hm-c ' + cls + '" onmouseenter="showTip(event,' + "'" + tipText.replace(/'/g, '&#39;') + "'" + ')" onmouseleave="hideTip()">' + cell + '</td>';
+    } else {
+      hmHtml += '<td class="hm-c hm-na"></td>';
+    }
+  }
+  hmHtml += '</tr>';
+}
+hmHtml += '</tbody></table>';
+document.getElementById('hmContainer').innerHTML = hmHtml;
+
+/* ─── REGISTER ────────────────────────────────────────────────────────── */
+var sevBc = { Critical: 'bc', High: 'bh', Moderate: 'bm' };
+var statBc = { Open: 'bc', 'In progress': 'bm', Overdue: 'bc', Closed: 'bg', Scheduled: 'bp' };
+
+function filterReg() {
+  var q = (document.getElementById('rsrch').value || '').toLowerCase();
+  var fs = document.getElementById('rfSev').value;
+  var fd = document.getElementById('rfDom').value;
+  var fst = document.getElementById('rfStatus').value;
+  var filtered = FINDINGS.filter(function(f) {
+    var domMatch = !fd || f.dom.replace('&amp;','&') === fd.replace('&amp;','&') || f.dom === fd;
+    return (!q || f.name.toLowerCase().includes(q) || f.ref.toLowerCase().includes(q)) &&
+           (!fs || f.sev === fs) && domMatch && (!fst || f.status === fst);
+  });
+  var rows = filtered.map(function(f) {
+    var daysCol = f.status === 'Closed' ? '—' : f.days + 'd';
+    var daysStyle = f.days > 90 ? 'color:var(--rt);font-weight:700' : f.days > 45 ? 'color:var(--ot);font-weight:700' : '';
+    return '<tr>' +
+      '<td style="font-weight:700">' + f.ref + '</td>' +
+      '<td style="font-weight:700">' + f.name + '</td>' +
+      '<td style="font-size:12px;color:var(--text2)">' + f.dom + '</td>' +
+      '<td><span class="badge ' + (sevBc[f.sev]||'bm') + '">' + f.sev + '</span></td>' +
+      '<td><span class="badge ' + (statBc[f.status]||'bp') + '">' + f.status + '</span></td>' +
+      '<td style="font-size:12px;white-space:nowrap">' + f.raised + '</td>' +
+      '<td style="font-size:12px;white-space:nowrap;' + (f.status==='Overdue'?'color:var(--rt);font-weight:700':'') + '">' + f.due + (f.status==='Overdue'?' OD':'') + '</td>' +
+      '<td style="font-size:12px;text-align:center;' + daysStyle + '">' + daysCol + '</td>' +
+      '<td style="font-size:12px">' + f.owner + '</td>' +
+      '<td style="font-size:12px;color:var(--text2)">' + f.action + '</td>' +
+    '</tr>';
+  });
+  document.getElementById('regBody').innerHTML = rows.join('');
+  document.getElementById('regCount').textContent = filtered.length + ' of ' + FINDINGS.length + ' findings shown';
+}
+filterReg();
+
+/* ─── AGE ANALYSIS ────────────────────────────────────────────────────── */
+var ageSorted = FINDINGS.filter(function(f){ return f.status !== 'Closed' && f.days > 0; })
+  .sort(function(a, b){ return b.days - a.days; });
+var maxDays = ageSorted.length ? ageSorted[0].days : 168;
+var ageHtml = '';
+ageSorted.forEach(function(f) {
+  var pct = Math.round(f.days / maxDays * 100);
+  var col = f.days > 90 ? '#E24B4A' : f.days > 45 ? '#EF9F27' : '#2E75B6';
+  ageHtml += '<div class="age-row">' +
+    '<div class="age-lbl" title="' + f.ref + ' — ' + f.name + '">' + f.ref + ' — ' + f.name.substring(0,30) + (f.name.length > 30 ? '…' : '') + '</div>' +
+    '<div class="age-bg"><div class="age-fill" style="width:' + pct + '%;background:' + col + '"></div></div>' +
+    '<div class="age-val" style="color:' + col + '">' + f.days + 'd' + (f.status === 'Overdue' ? ' OD' : '') + '</div>' +
+  '</div>';
+});
+document.getElementById('ageBarContainer').innerHTML = ageHtml;
+
+new Chart(document.getElementById('ageDistChart'), {
+  type: 'bar',
+  data: {
+    labels: ['< 7 days','7–30 days','30–45 days','45–90 days','> 90 days (overdue)'],
+    datasets: [{ data: [4,8,4,5,3], backgroundColor: ['#97C459','#D6E4F0','#FFF3CD','#EF9F27','#E24B4A'], borderWidth: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: '#595959', font: { size: 10 } } }, y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 }, stepSize: 2 } } } }
+});
+new Chart(document.getElementById('ageDomChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Access Control','AI Governance','Network Security','Data & POPIA','Cloud & Infra','Prog. Gov.','ERP & Finance','Incident Mgmt'],
+    datasets: [{ data: [111,22,101,42,62,38,22,83], backgroundColor: function(ctx){ var v = ctx.raw; return v > 90 ? '#E24B4A' : v > 45 ? '#EF9F27' : '#2E75B6'; }, borderWidth: 0 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 } } }, y: { grid: { display: false }, ticks: { color: '#595959', font: { size: 10 } } } } }
+});
+
+/* ─── ESCALATION CARDS ────────────────────────────────────────────────── */
+var ESC = [
+  { ref: 'A-11', title: '23 Orphaned ERP Admin Accounts', days: 168, owner: 'CISO', col: '#A61C00', bg: '#F4CCCC',
+    desc: 'Identified November 2024. Remediation deadline January 2025. Overdue by 4 months. Single afternoon Identity and Access Management task requiring no additional resource, no capital, and no Board approval. The CISO has been in possession of this finding for two quarters without closing it. ExCo escalation confirmed.',
+    action: 'CISO to disable all 23 accounts by 6 June 2025 without further deferral. GRC to confirm closure by 7 June.' },
+  { ref: 'A-04', title: 'SAST Pipeline Coverage — Critical Code Paths', days: 152, owner: 'VP Engineering', col: '#A61C00', bg: '#F4CCCC',
+    desc: 'Identified January 2025. Remediation deadline March 2025. Overdue by more than 2 months. The Rx dispensing API and payment processing pipeline have never been scanned for vulnerabilities before deployment. The R8M DevSecOps injection approved at the July Board meeting unlocks the resource required to close this finding.',
+    action: 'VP Engineering to redirect Wave 3 engineers immediately. Contract DevSecOps specialists engaged by 1 August. SAST coverage of high-risk code paths confirmed by 31 August.' },
+  { ref: 'A-07', title: 'No MDR Managed Detection and Response Service', days: 118, owner: 'CISO', col: '#A61C00', bg: '#F4CCCC',
+    desc: 'Identified February 2025. Remediation deadline April 2025. Overdue by more than 6 weeks. No 24-hour managed detection and response coverage exists for the retail estate. The R18M cyber investment approved at the July Board meeting includes the MDR service. The delay is entirely a capital approval constraint — not a technical or operational one.',
+    action: 'CISO to present MDR service procurement plan to CTO by 25 July. MDR vendor engaged by 1 September. Full deployment by December 2025.' },
+];
+var escHtml = '';
+ESC.forEach(function(e) {
+  escHtml += '<div class="esc-card" style="border-left-color:' + e.col + ';background:' + e.bg + '">' +
+    '<div class="esc-hdr">' +
+      '<div><div class="esc-title" style="color:' + e.col + '">' + e.ref + ' — ' + e.title + '</div>' +
+      '<div style="font-size:12px;color:' + e.col + ';margin-top:3px">' + e.days + ' days open &nbsp;|&nbsp; Owner: ' + e.owner + ' &nbsp;|&nbsp; OVERDUE — ExCo escalated</div></div>' +
+      '<span class="badge bc">OVERDUE</span>' +
+    '</div>' +
+    '<div style="font-size:12px;color:var(--rt);margin-bottom:10px">' + e.desc + '</div>' +
+    '<div style="font-size:12px;font-weight:700;color:var(--rt)">Required action: ' + e.action + '</div>' +
+  '</div>';
+});
+document.getElementById('escCards').innerHTML = escHtml;
+
+/* ─── CLOSURE TREND CHARTS ────────────────────────────────────────────── */
+new Chart(document.getElementById('trendBigChart'), {
+  type: 'line',
+  data: {
+    labels: ['Q1 FY24','Q2 FY24','Q3 FY24','Q4 FY24','Q1 FY25','Q2 FY25','Q3 FY25','Q4 FY25'],
+    datasets: [
+      { label: 'Actual', data: [72,75,78,74,65,61,null,null], borderColor: '#E24B4A', backgroundColor: 'rgba(228,75,74,.08)', borderWidth: 2.5, pointRadius: 4, fill: true, tension: .3 },
+      { label: 'Projected', data: [null,null,null,null,null,61,72,80], borderColor: '#2E75B6', borderWidth: 2, borderDash: [6,3], pointRadius: 4, pointBackgroundColor: '#2E75B6', tension: .3 },
+      { label: 'Target', data: [80,80,80,80,80,80,80,80], borderColor: '#1E6B3C', borderWidth: 1.5, borderDash: [5,4], pointRadius: 0 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 50, max: 100, grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 }, callback: function(v){ return v+'%'; } } }, x: { grid: { display: false }, ticks: { color: '#595959', font: { size: 11 } } } } }
+});
+new Chart(document.getElementById('cumChart'), {
+  type: 'line',
+  data: {
+    labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    datasets: [
+      { label: 'Cumulative opened', data: [2,5,8,13,17,19,null,null,null,null,null,null], borderColor: '#E24B4A', borderWidth: 2, pointRadius: 3, tension: .3 },
+      { label: 'Cumulative closed', data: [1,3,6,9,14,15,null,null,null,null,null,null], borderColor: '#97C459', borderWidth: 2, pointRadius: 3, tension: .3 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { color: '#595959', font: { size: 10 } } }, y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 }, stepSize: 3 } } } }
+});
+new Chart(document.getElementById('closedSevChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Q1 FY24','Q2 FY24','Q3 FY24','Q4 FY24','Q1 FY25','Q2 FY25'],
+    datasets: [
+      { label: 'Critical', data: [1,1,2,0,1,0], backgroundColor: '#E24B4A', borderWidth: 0 },
+      { label: 'High', data: [3,2,4,3,3,3], backgroundColor: '#EF9F27', borderWidth: 0 },
+      { label: 'Moderate', data: [3,3,2,2,2,2], backgroundColor: '#FFF3CD', borderWidth: 0 }
+    ]
+  },
+  options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { stacked: true, grid: { display: false }, ticks: { color: '#595959', font: { size: 11 } } }, y: { stacked: true, grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#595959', font: { size: 11 }, stepSize: 2 } } } }
+});
+
+/* ─── REMEDIATION TABLE ───────────────────────────────────────────────── */
+var REM = [
+  { ref:'A-11', sev:'Critical', due:'6 Jun 2025',  gate:'No Board decision — CISO authority', owner:'CISO',  status:'Overdue',     action:'Disable 23 orphaned ERP admin accounts. Single afternoon IAM task. Overdue by 4 months.' },
+  { ref:'A-06', sev:'Critical', due:'6 Jun 2025',  gate:'Circular board resolution',          owner:'CEO',   status:'In progress', action:'Information Officer appointed by circular resolution. Registered with Information Regulator within 5 days.' },
+  { ref:'A-08', sev:'Critical', due:'30 May 2025', gate:'R0 — config change only',            owner:'CISO',  status:'In progress', action:'POS network segmentation for 110 end-of-support stores. Darktrace POS extension. Within existing infrastructure.' },
+  { ref:'A-12', sev:'High',     due:'30 Jun 2025', gate:'R0 — config change only',            owner:'VP Eng',status:'In progress', action:'Azure APIM rate limiting on clinical endpoints. Staging test 20 June. Production deployment 30 June.' },
+  { ref:'A-05', sev:'Critical', due:'31 Jul 2025', gate:'R7M approved',                       owner:'CDO',   status:'In progress', action:'Loyalty data retention purge. Tooling vendor selected. Automated enforcement by 31 July. Audit log to Regulator.' },
+  { ref:'A-04', sev:'Critical', due:'31 Aug 2025', gate:'R8M — July Board',                   owner:'VP Eng',status:'Overdue',     action:'SAST 85% by Sep. Wave 3 engineers redirect immediately. High-risk code paths (Rx, payment, clinical) by 31 Aug.' },
+  { ref:'A-07', sev:'Critical', due:'Dec 2025',    gate:'R18M — July Board',                  owner:'CISO',  status:'Overdue',     action:'MDR service deployment Q4. Procurement plan by 25 July. Vendor engaged September. Full deployment December.' },
+  { ref:'A-10', sev:'High',     due:'10 Jul 2025', gate:'No Board decision needed',           owner:'CTO',   status:'In progress', action:'New ERP programme director in post before Board meeting 14 July. Internal candidate identified.' },
+  { ref:'A-03', sev:'Critical', due:'31 Jul 2025', gate:'Policy ratification — July Board',   owner:'CDO',   status:'In progress', action:'Ethics Panel constitution August. All 5 ungoverned model pathways initiated. Governance completion Oct 2025.' },
+  { ref:'A-09', sev:'High',     due:'31 Aug 2025', gate:'MSA renewal — Legal/CPO',            owner:'Legal', status:'In progress', action:'Azure MSA credit mechanism for outages. Microsoft resistance expected. Commercially negotiated by Aug 2025.' },
+  { ref:'A-13', sev:'High',     due:'1 Aug 2025',  gate:'No Board decision needed',           owner:'CTO',   status:'In progress', action:'PMO terms of reference to ExCo 10 June. PMO operational 1 August with full cross-programme remit.' },
+  { ref:'A-14', sev:'High',     due:'31 Oct 2025', gate:'RFP August — R1.2M if over R1M',    owner:'CDO',   status:'Scheduled',   action:'Model monitoring platform RFP August. Vendor selection September. Deployment October 2025.' },
+  { ref:'A-17', sev:'High',     due:'31 Jul 2025', gate:'No Board decision needed',           owner:'CISO',  status:'Scheduled',   action:'Full access certification cycle Q3 2025. ERP role conflict remediation following A-11 closure.' },
+  { ref:'A-18', sev:'High',     due:'30 Sep 2025', gate:'No Board decision needed',           owner:'CISO',  status:'Scheduled',   action:'Combined ransomware and AI incident tabletop September 2025. Playbook refresh and annual schedule.' },
+];
+var remRows = REM.map(function(r) {
+  return '<tr>' +
+    '<td style="font-weight:700">' + r.ref + '</td>' +
+    '<td style="font-weight:700">' + (FINDINGS.find(function(f){ return f.ref === r.ref; }) || { name: '' }).name + '</td>' +
+    '<td><span class="badge ' + (sevBc[r.sev]||'bm') + '">' + r.sev + '</span></td>' +
+    '<td style="font-size:12px;white-space:nowrap">' + r.due + '</td>' +
+    '<td style="font-size:12px">' + r.gate + '</td>' +
+    '<td style="font-size:12px">' + r.owner + '</td>' +
+    '<td><span class="badge ' + (statBc[r.status]||'bp') + '">' + r.status + '</span></td>' +
+    '<td style="font-size:12px;color:var(--text2)">' + r.action + '</td>' +
+  '</tr>';
+}).join('');
+document.getElementById('remBody').innerHTML = remRows;
+
+/* ─── REMEDIATION GANTT ───────────────────────────────────────────────── */
+var GANTT_MONTHS = ['May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var WP = 100 / GANTT_MONTHS.length;
+var GANTT_ROWS = [
+  { label: 'A-08 POS segmentation',    start: 0, end: 1, col: '#E24B4A', note: '30 May — config' },
+  { label: 'A-11 ERP accounts',        start: 0, end: 1, col: '#A61C00', note: '6 Jun — 1 afternoon' },
+  { label: 'A-06 Info Officer appt.',  start: 0, end: 1, col: '#E24B4A', note: '6 Jun — board circ.' },
+  { label: 'A-12 API rate limiting',   start: 0, end: 2, col: '#EF9F27', note: '30 Jun — staging+prod' },
+  { label: 'A-10 ERP Prog Director',   start: 1, end: 2, col: '#EF9F27', note: '10 Jul — before Board' },
+  { label: 'A-05 POPIA retention',     start: 1, end: 2, col: '#E24B4A', note: '31 Jul — purge + audit' },
+  { label: 'A-13 PMO established',     start: 1, end: 2, col: '#EF9F27', note: '1 Aug — operational' },
+  { label: 'A-03 AI governance',       start: 1, end: 3, col: '#5C3A7A', note: 'Jul–Sep — Ethics Panel' },
+  { label: 'A-17 Access cert.',        start: 1, end: 2, col: '#EF9F27', note: 'Jul — full cert cycle' },
+  { label: 'A-04 SAST coverage',       start: 1, end: 4, col: '#A61C00', note: 'Aug–Sep — 85% target' },
+  { label: 'A-09 Azure MSA SLA',       start: 1, end: 3, col: '#EF9F27', note: '31 Aug — negotiation' },
+  { label: 'A-18 Cyber tabletop',      start: 3, end: 4, col: '#0D6E6E', note: 'Sep 2025' },
+  { label: 'A-14 Model monitoring',    start: 3, end: 5, col: '#5C3A7A', note: 'Oct — RFP Aug' },
+  { label: 'A-07 MDR deployment',      start: 4, end: 7, col: '#A61C00', note: 'Oct–Dec — R18M' },
+];
+var gHtml = '<div style="display:grid;grid-template-columns:190px 1fr;gap:8px;margin-bottom:8px">' +
+  '<div style="font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em">Finding</div>' +
+  '<div style="display:flex">' + GANTT_MONTHS.map(function(m){ return '<div style="flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--navy)">' + m + '</div>'; }).join('') + '</div></div>';
+GANTT_ROWS.forEach(function(g) {
+  gHtml += '<div style="display:grid;grid-template-columns:190px 1fr;gap:8px;margin-bottom:3px;align-items:center">' +
+    '<div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px" title="' + g.label + '">' + g.label + '</div>' +
+    '<div style="position:relative;height:20px;background:var(--bg2);border-radius:3px">' +
+      '<div style="position:absolute;left:' + (g.start * WP) + '%;width:' + ((g.end - g.start) * WP) + '%;height:100%;background:' + g.col + ';border-radius:3px;display:flex;align-items:center;padding:0 6px;font-size:10px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap" title="' + g.note + '">' +
+        ((g.end - g.start) > 1 ? g.note : '') +
+      '</div></div>' +
+  '</div>';
+});
+document.getElementById('remGantt').innerHTML = gHtml;
+</script>
+</body>
+</html>
